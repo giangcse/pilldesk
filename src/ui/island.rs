@@ -22,8 +22,7 @@ const GAP: f32 = 8.0;
 const NAME_MAX: f32 = 230.0;
 const NEW_LABEL: &str = "Mới";
 
-/// Nền khối: bóng đổ mềm + hình bo tròn đen tuyền + viền sáng rất mảnh (để khối không "chìm"
-/// khi hình nền cũng tối).
+/// Nền khối: bóng đổ mềm + hình bo tròn kính tối bán trong suốt + viền sáng mảnh.
 pub fn background(p: &Painter, rect: Rect, radius: f32, shadow_spread: f32) {
     if shadow_spread > 0.0 {
         glass::shadow(p, rect, radius, shadow_spread, 0.38);

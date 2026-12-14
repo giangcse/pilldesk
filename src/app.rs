@@ -141,7 +141,9 @@ struct PillApp {
     last_frame: Option<Instant>,
     /// Khối đang giãn thành thanh tab (do rê chuột vào).
     bar_open: bool,
-    bar_left_at: Option<Instant>,
+    /// Thời điểm bắt đầu rời khỏi khối trước khi tự ẩn.
+    auto_hide_at: Option<Instant>,
+    auto_hidden: bool,
     mode: Mode,
     /// Thời gian kể từ khi nội dung tương ứng xuất hiện (cho hiệu ứng hiện dần).
     row_t: f32,
@@ -206,7 +208,8 @@ impl PillApp {
             size: SizeSpring::new(layout::compact(150.0)),
             last_frame: None,
             bar_open: false,
-            bar_left_at: None,
+            auto_hide_at: None,
+            auto_hidden: true,
             mode: Mode::Compact,
             row_t: 0.0,
             body_t: 0.0,
@@ -342,6 +345,7 @@ impl PillApp {
         self.crumbs.clear();
         // Chuột vẫn trên khối thì khung hình sau tự giãn lại thành thanh tab.
         self.bar_open = false;
+        self.auto_hide_at = None;
     }
 
     fn open_tab(&mut self, t: Tab, pinned: bool) {
@@ -380,6 +384,8 @@ impl PillApp {
 
     fn set_visible(&mut self, ctx: &egui::Context, visible: bool) {
         self.visible = visible;
+        self.auto_hidden = !visible;
+        self.auto_hide_at = None;
         self.close_panel();
         ctx.send_viewport_cmd(ViewportCommand::Visible(visible));
         if let Some(t) = &self.tray {
@@ -804,6 +810,9 @@ impl eframe::App for PillApp {
             if !self.visible {
                 self.set_visible(ctx, true);
             }
+            self.auto_hidden = false;
+            self.auto_hide_at = None;
+            self.bar_open = true;
             let active = self.window.as_ref().is_some_and(|w| w.is_foreground());
             if self.open == Some(Panel::Search) && active {
                 self.close_panel();
@@ -863,20 +872,33 @@ impl eframe::App for PillApp {
             }
         }
 
-        // --- Chuột trên khối => giãn thành thanh tab; rời đi một lúc => thu về viên nhỏ ---
+        // --- Rê vào vùng giữa mép trên để hiện khối; rời đi một lúc => tự ẩn ---
         let hover = ctx.input(|i| i.pointer.hover_pos());
+        let hotspot = layout::hotspot_rect(ui.max_rect().width());
+        let hotspot_rect = Rect::from_min_size(pos2(hotspot.x, hotspot.y), vec2(hotspot.w, hotspot.h));
+        let over_hotspot = hover.is_some_and(|p| hotspot_rect.contains(p));
+        if self.auto_hidden && over_hotspot {
+            self.auto_hidden = false;
+            self.bar_open = true;
+            self.auto_hide_at = None;
+        }
         let over_island = hover.is_some_and(|p| self.last_island.expand(4.0).contains(p));
         if over_island {
             self.bar_open = true;
-            self.bar_left_at = None;
-        } else if self.bar_open && self.open.is_none() {
-            let left = *self.bar_left_at.get_or_insert(now);
+        }
+        if over_island || over_hotspot {
+            self.auto_hide_at = None;
+        } else if !self.auto_hidden && self.open.is_none() {
+            let left = *self.auto_hide_at.get_or_insert(now);
             if now - left >= BAR_CLOSE {
+                self.auto_hidden = true;
                 self.bar_open = false;
-                self.bar_left_at = None;
+                self.auto_hide_at = None;
             } else {
                 ctx.request_repaint_after(BAR_CLOSE - (now - left));
             }
+        } else {
+            self.auto_hide_at = None;
         }
 
         // --- Dạng đích của khối và kích thước tương ứng ---
@@ -953,10 +975,22 @@ impl eframe::App for PillApp {
                     Shape { x: px(e.x), y: px(e.y), w: px(e.w), h: px(e.h), radius: px(radius + m) }
                 };
                 // Đang chạy hiệu ứng: vùng cắt gồm cả dạng hiện tại lẫn dạng đích, để không xén mất khối.
-                let mut shapes = vec![shape(tgt_r, target.r, margin(target))];
-                if !settled {
-                    shapes.push(shape(cur_r, cur.r, margin(cur).max(margin(target))));
-                }
+                let shapes = if self.auto_hidden {
+                    let hot = layout::hotspot_rect(ww);
+                    vec![Shape {
+                        x: px(hot.x),
+                        y: px(hot.y),
+                        w: px(hot.w),
+                        h: px(hot.h),
+                        radius: px(hot.h / 2.0),
+                    }]
+                } else {
+                    let mut visible_shapes = vec![shape(tgt_r, target.r, margin(target))];
+                    if !settled {
+                        visible_shapes.push(shape(cur_r, cur.r, margin(cur).max(margin(target))));
+                    }
+                    visible_shapes
+                };
                 if win.apply(bounds, &shapes) {
                     ctx.request_repaint();
                 }
@@ -984,53 +1018,55 @@ impl eframe::App for PillApp {
         }
 
         // --- Vẽ khối ---
-        let shadow = if cur.h > BAR_H + 1.0 { 14.0 } else { 6.0 };
-        island::background(&painter, isl, cur.r, shadow);
-        // Nội dung bị xén theo khối hiện tại: khối giãn tới đâu, nội dung lộ ra tới đó.
-        ui.set_clip_rect(isl.shrink(1.0).intersect(ui.clip_rect()));
+        if !self.auto_hidden {
+            let shadow = if cur.h > BAR_H + 1.0 { 14.0 } else { 6.0 };
+            island::background(&painter, isl, cur.r, shadow);
+            // Nội dung bị xén theo khối hiện tại: khối giãn tới đâu, nội dung lộ ra tới đó.
+            ui.set_clip_rect(isl.shrink(1.0).intersect(ui.clip_rect()));
 
-        match self.mode {
-            Mode::Compact => {
-                self.hover_since = None;
-                let c = match &self.activity {
-                    Some((item, _)) => Compact::Activity(item),
-                    None => Compact::Summary { count: desktop_count },
-                };
-                let icons = &mut self.icons;
-                let mut icon_fn = |item: &Item| icons.get(item);
-                let alpha = fade(self.compact_t, 0.04, 0.14);
-                ui.scope(|ui| {
-                    ui.multiply_opacity(alpha);
-                    island::paint_compact(ui, isl, &c, &fonts, &mut icon_fn);
-                });
-                // Bấm vào viên nhỏ (màn hình cảm ứng, không có hover) cũng giãn ra.
-                if ui.interact(isl, egui::Id::unique("pilldesk-compact"), egui::Sense::click()).clicked() {
-                    self.bar_open = true;
-                }
-            }
-            Mode::Bar | Mode::Card(_) => {
-                let row_rect = Rect::from_min_size(pos2(isl.center().x - row.width / 2.0, isl.top()), vec2(row.width, BAR_H));
-                let alpha = fade(self.row_t, 0.05, 0.16);
-                let active = self.open.map(Panel::slot);
-                let out = ui
-                    .scope(|ui| {
+            match self.mode {
+                Mode::Compact => {
+                    self.hover_since = None;
+                    let c = match &self.activity {
+                        Some((item, _)) => Compact::Activity(item),
+                        None => Compact::Summary { count: desktop_count },
+                    };
+                    let icons = &mut self.icons;
+                    let mut icon_fn = |item: &Item| icons.get(item);
+                    let alpha = fade(self.compact_t, 0.04, 0.14);
+                    ui.scope(|ui| {
                         ui.multiply_opacity(alpha);
-                        pill::paint(ui, row_rect, &row, active, &fonts)
-                    })
-                    .inner;
-                self.handle_pill(&ctx, &out);
-                if let Mode::Card(panel) = self.mode
-                    && self.open == Some(panel)
-                {
-                    let body = Rect::from_min_size(
-                        pos2(isl.center().x - target.w / 2.0, isl.top() + BAR_H),
-                        vec2(target.w, (target.h - BAR_H).max(0.0)),
-                    );
-                    let alpha = fade(self.body_t, 0.07, 0.18);
-                    self.paint_body(ui, &ctx, panel, body, alpha, field.unwrap_or_default());
+                        island::paint_compact(ui, isl, &c, &fonts, &mut icon_fn);
+                    });
+                    // Bấm vào viên nhỏ (màn hình cảm ứng, không có hover) cũng giãn ra.
+                    if ui.interact(isl, egui::Id::unique("pilldesk-compact"), egui::Sense::click()).clicked() {
+                        self.bar_open = true;
+                    }
+                }
+                Mode::Bar | Mode::Card(_) => {
+                    let row_rect = Rect::from_min_size(pos2(isl.center().x - row.width / 2.0, isl.top()), vec2(row.width, BAR_H));
+                    let alpha = fade(self.row_t, 0.05, 0.16);
+                    let active = self.open.map(Panel::slot);
+                    let out = ui
+                        .scope(|ui| {
+                            ui.multiply_opacity(alpha);
+                            pill::paint(ui, row_rect, &row, active, &fonts)
+                        })
+                        .inner;
+                    self.handle_pill(&ctx, &out);
+                    if let Mode::Card(panel) = self.mode
+                        && self.open == Some(panel)
+                    {
+                        let body = Rect::from_min_size(
+                            pos2(isl.center().x - target.w / 2.0, isl.top() + BAR_H),
+                            vec2(target.w, (target.h - BAR_H).max(0.0)),
+                        );
+                        let alpha = fade(self.body_t, 0.07, 0.18);
+                        self.paint_body(ui, &ctx, panel, body, alpha, field.unwrap_or_default());
+                    }
                 }
             }
+            self.handle_hover_close(&ctx);
         }
-        self.handle_hover_close(&ctx);
     }
 }
