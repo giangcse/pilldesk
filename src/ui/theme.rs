@@ -2,8 +2,8 @@
 
 use eframe::egui::{self, Color32, FontFamily, FontId};
 
-/// Nền kính tối bán trong suốt của khối "Dynamic Island".
-pub const ISLAND: Color32 = Color32::from_black_alpha(205);
+/// Nền kính tối trong suốt bên dưới lớp phản quang liquid glass.
+pub const ISLAND: Color32 = Color32::from_black_alpha(145);
 /// Màu nhấn hổ phách.
 pub const AMBER: Color32 = Color32::from_rgb(0xD9, 0x77, 0x06);
 pub const AMBER_LIGHT: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);

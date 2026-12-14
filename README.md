@@ -18,7 +18,7 @@ Mục tiêu: **RAM < 30 MB**, **CPU ~0% khi rảnh**, đóng gói thành **1 fil
 
 - **Khối island** có 3 dạng, chuyển qua lại bằng hiệu ứng lò xo (giãn ra, hơi nảy rồi dừng):
   - **Tự ẩn/hiện:** khối ẩn khi khởi động và tự ẩn sau khi chuột rời đi; rê chuột vào vùng giữa mép trên màn hình để hiện lại. Có thể bật/tắt thủ công bằng menu khay.
-  - **Thu gọn:** viên kính tối bán trong suốt "Desktop · số mục". Có file mới trên Desktop thì viên giãn ra báo tên file trong 4 giây.
+  - **Thu gọn:** viên liquid glass trong suốt "Desktop · số mục", có sắc xanh nhẹ, viền và phản quang mềm. Có file mới trên Desktop thì viên giãn ra báo tên file trong 4 giây.
   - **Thanh tab:** rê chuột vào viên thì nó giãn ngang thành hàng tab.
   - **Thẻ:** rê lên một tab (0,28 giây) hoặc bấm vào thì cả khối phình xuống thành thẻ chứa nội dung; nội dung lộ dần theo khối.
 - **Hàng tab** hiện các nhóm Desktop có file: **Dự án** (thư mục), **Tài liệu**, **Media** (ảnh, video, nhạc), **Ứng dụng** (lối tắt, .exe), **Khác**. Nhóm trống thì ẩn. Sau vạch ngăn là các **thư mục đã ghim**.
@@ -103,7 +103,7 @@ Trên Linux/macOS, `cargo run` mở **bản xem trước** giao diện. `PILLDES
 
 ## Về cửa sổ
 
-Cửa sổ có kích thước **cố định** (đủ chứa thẻ lớn nhất) và trong suốt; chỉ phần khối được giữ lại bằng window region nên chỗ trống không chặn click. Khi khối tự ẩn, chỉ vùng rê chuột nhỏ ở giữa mép trên còn nhận tương tác. Nhờ cửa sổ không đổi cỡ khi khối co giãn, hiệu ứng mượt và không chớp. Nền khối kính tối bán trong suốt, không chụp màn hình để làm kính mờ.
+Cửa sổ có kích thước **cố định** (đủ chứa thẻ lớn nhất) và trong suốt; chỉ phần khối được giữ lại bằng window region nên chỗ trống không chặn click. Khi khối tự ẩn, chỉ vùng rê chuột nhỏ ở giữa mép trên còn nhận tương tác. Nhờ cửa sổ không đổi cỡ khi khối co giãn, hiệu ứng mượt và không chớp. Bề mặt liquid glass được dựng bằng các lớp màu trong suốt, phản quang và viền sáng; không chụp màn hình để làm kính mờ.
 
 ## Đã kiểm tra
 
