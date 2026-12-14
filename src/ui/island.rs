@@ -22,12 +22,13 @@ const GAP: f32 = 8.0;
 const NAME_MAX: f32 = 230.0;
 const NEW_LABEL: &str = "Mới";
 
-/// Nền khối: bóng đổ mềm + hình bo tròn kính tối bán trong suốt + viền sáng mảnh.
+/// Nền khối: bóng đổ mềm + bề mặt liquid glass bán trong suốt.
 pub fn background(p: &Painter, rect: Rect, radius: f32, shadow_spread: f32) {
     if shadow_spread > 0.0 {
         glass::shadow(p, rect, radius, shadow_spread, 0.38);
     }
     p.rect_filled(rect, radius, theme::ISLAND);
+    glass::liquid_surface(p, rect, radius);
     p.rect_stroke(rect, radius, Stroke::new(1.0, Color32::from_white_alpha(16)), StrokeKind::Inside);
 }
 

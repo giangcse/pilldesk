@@ -61,6 +61,51 @@ fn black(a: f32) -> Color32 {
     Color32::from_black_alpha((a.clamp(0.0, 1.0) * 255.0) as u8)
 }
 
+fn liquid_tint(y: f32, top: f32, height: f32, alpha_top: f32, alpha_bottom: f32) -> Color32 {
+    let t = ((y - top) / height.max(1.0)).clamp(0.0, 1.0);
+    let alpha = alpha_top + (alpha_bottom - alpha_top) * t;
+    Color32::from_rgba_unmultiplied(118, 157, 209, alpha as u8)
+}
+
+/// Translucent surface with a cool vertical tint, soft top reflection, and a luminous rim.
+pub fn liquid_surface(p: &Painter, rect: Rect, radius: f32) {
+    let mut mesh = Mesh::default();
+    fan(&mut mesh, rect, radius, |pos| liquid_tint(pos.y, rect.top(), rect.height(), 42.0, 78.0));
+
+    let inset = rect.shrink(1.5);
+    let gloss = Rect::from_min_max(inset.min, pos2(inset.max.x, rect.top() + rect.height() * 0.48));
+    if gloss.is_positive() {
+        fan(&mut mesh, gloss, (radius - 1.5).max(0.0), |pos| {
+            liquid_tint(pos.y, gloss.top(), gloss.height(), 48.0, 0.0)
+        });
+    }
+    p.add(Shape::mesh(mesh));
+
+    let gleam = Rect::from_min_size(
+        pos2(rect.left() + radius * 0.55, rect.top() + 1.5),
+        vec2((rect.width() * 0.38).max(18.0), 1.0),
+    );
+    p.rect_filled(gleam, 1.0, Color32::from_white_alpha(72));
+
+    let mut rim = Mesh::default();
+    band(
+        &mut rim,
+        rect.shrink(0.5),
+        (radius - 0.5).max(0.0),
+        0.0,
+        0.8,
+        |normal| {
+            if normal.y < -0.3 {
+                Color32::from_white_alpha(82)
+            } else {
+                Color32::from_white_alpha(24)
+            }
+        },
+        |_| Color32::from_white_alpha(8),
+    );
+    p.add(Shape::mesh(rim));
+}
+
 /// Bóng đổ mềm, lệch xuống dưới một chút.
 pub fn shadow(p: &Painter, rect: Rect, radius: f32, spread: f32, strength: f32) {
     let r = rect.translate(vec2(0.0, spread * 0.25));
