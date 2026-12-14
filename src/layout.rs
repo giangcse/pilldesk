@@ -9,6 +9,9 @@
 
 /// Khoảng cách từ mép trên vùng làm việc tới khối.
 pub const TOP: f32 = 10.0;
+/// Vùng rê chuột để hiện lại khối khi đang tự ẩn.
+pub const HOTSPOT_W: f32 = 110.0;
+pub const HOTSPOT_H: f32 = 8.0;
 pub const COMPACT_H: f32 = 34.0;
 pub const BAR_H: f32 = 44.0;
 pub const CARD_R: f32 = 30.0;
@@ -123,6 +126,11 @@ pub fn island_rect(win_w: f32, s: Size) -> Rect {
     Rect::new((win_w - w) / 2.0, TOP, w, s.h)
 }
 
+/// Vùng tương tác trong suốt ở giữa mép trên, dùng để hiện lại khối đang tự ẩn.
+pub fn hotspot_rect(win_w: f32) -> Rect {
+    Rect::new((win_w - HOTSPOT_W) / 2.0, 0.0, HOTSPOT_W, HOTSPOT_H)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +153,13 @@ mod tests {
         assert!(ww <= 800.0);
         let r = island_rect(ww, bar(1500.0));
         assert!(r.x >= EDGE - 0.01 && r.right() <= ww - EDGE + 0.01);
+    }
+
+    #[test]
+    fn hotspot_is_centered_at_the_top_edge() {
+        let r = hotspot_rect(640.0);
+        assert_eq!(r, Rect::new(265.0, 0.0, HOTSPOT_W, HOTSPOT_H));
+        assert_eq!(r.y + r.h, HOTSPOT_H);
     }
 
     #[test]
