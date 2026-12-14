@@ -1,0 +1,66 @@
+[package]
+name = "pilldesk"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Thanh pill kính mờ gom nhóm icon Desktop + Folder Portal cho Windows 11, 100% Rust"
+publish = false
+
+[dependencies]
+# UI: egui vẽ bằng OpenGL (glow) — nhẹ hơn wgpu nhiều, hợp mục tiêu RAM < 30 MB.
+# Không bật persistence/accesskit để giảm kích thước và bộ nhớ.
+eframe = { version = "0.38", default-features = false, features = [
+    "default_fonts", # font dự phòng nhỏ
+    "glow",
+    "system_fonts",  # tự lấy font hệ thống khi gặp ký tự Segoe UI không có (Trung/Nhật/Hàn)
+] }
+
+# Lõi dữ liệu (chạy được mọi hệ điều hành): cấu hình, quét thư mục, theo dõi thay đổi.
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+notify = { version = "9", default-features = false }
+unicode-normalization = "0.1"
+
+# Ngoài Windows chỉ dùng để chạy bản xem trước giao diện (`cargo run` trên Linux) và test.
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["x11"] }
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+# Khay hệ thống + menu chuột phải (muda đi kèm, dùng qua tray_icon::menu).
+tray-icon = "0.28"
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Không dùng rfd / global-hotkey / trash: hộp chọn thư mục, phím tắt Alt+Space và menu chuột phải
+# gọi thẳng API Windows (ít phụ thuộc hơn, file .exe nhỏ hơn).
+
+[build-dependencies]
+embed-manifest = "1.5"
+
+[profile.release]
+opt-level = "z"     # ưu tiên kích thước file .exe
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2       # thư viện build tối ưu cả ở chế độ dev => chạy thử mượt hơn
